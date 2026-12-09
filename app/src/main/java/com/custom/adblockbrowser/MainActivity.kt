@@ -1,19 +1,29 @@
 package com.custom.adblockbrowser
 
 import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.*
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.io.ByteArrayInputStream
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var rootContainer: FrameLayout
+    private lateinit var mainLayout: LinearLayout
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
     private val adHosts = setOf(
         "doubleclick.net", "googlesyndication.com",
@@ -30,7 +40,14 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val rootLayout = LinearLayout(this).apply {
+        rootContainer = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        mainLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
             layoutParams = ViewGroup.LayoutParams(
@@ -45,7 +62,6 @@ class MainActivity : AppCompatActivity() {
             setPadding(12, 90, 12, 16)
         }
 
-        // 주소가 깨지지 않도록 숫자 배열로 안전하게 조립
         val ytUrl = decodeUrl(intArrayOf(104,116,116,112,115,58,47,47,109,46,121,111,117,116,117,98,101,46,99,111,109))
         val zetaUrl = decodeUrl(intArrayOf(104,116,116,112,115,58,47,47,122,101,116,97,45,97,105,46,105,111))
         val googleUrl = decodeUrl(intArrayOf(104,116,116,112,115,58,47,47,119,119,119,46,103,111,111,103,108,101,46,99,111,109))
@@ -74,16 +90,57 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        rootLayout.addView(topBar)
-        rootLayout.addView(webView)
-        setContentView(rootLayout)
+        mainLayout.addView(topBar)
+        mainLayout.addView(webView)
+        rootContainer.addView(mainLayout)
+        setContentView(rootContainer)
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, true)
         }
 
-        webView.webChromeClient = WebChromeClient()
+        // 유튜브 전체화면(가로보기) 지원
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                if (customView != null) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                customView = view
+                customViewCallback = callback
+                mainLayout.visibility = View.GONE
+
+                view?.setBackgroundColor(Color.BLACK)
+                rootContainer.addView(
+                    view,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+
+                // 가로 모드로 자동 전환 및 상단 상태바/하단 바 숨김
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    hide(WindowInsetsCompat.Type.systemBars())
+                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            }
+
+            override fun onHideCustomView() {
+                if (customView == null) return
+                rootContainer.removeView(customView)
+                customView = null
+                customViewCallback?.onCustomViewHidden()
+                customViewCallback = null
+                mainLayout.visibility = View.VISIBLE
+
+                // 세로 모드로 복귀 및 시스템 바 다시 표시
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
 
         webView.settings.apply {
             javaScriptEnabled = true
@@ -159,7 +216,13 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) webView.goBack() else finish()
+                if (customView != null) {
+                    webView.webChromeClient?.onHideCustomView()
+                } else if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    finish()
+                }
             }
         })
 
