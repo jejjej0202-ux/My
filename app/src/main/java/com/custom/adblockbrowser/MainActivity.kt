@@ -1,0 +1,142 @@
+package com.custom.adblockbrowser
+
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.os.Bundle
+import android.view.ViewGroup
+import android.webkit.*
+import android.widget.Button
+import android.widget.LinearLayout
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import java.io.ByteArrayInputStream
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+
+    private val adHosts = setOf(
+        "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+        "https://google.com", "https://googlesyndication.com",
+        "https://youtube.com", "adnxs.com", "criteo.com", "taboola.com",
+        "outbrain.com", "https://kakao.com", "https://kakao.com", "https://naver.com",
+        "admob.com", "https://unity3d.com", "applovin.com"
+    )
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val rootLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.parseColor("#1E1E1E"))
+            setPadding(8, 8, 8, 8)
+        }
+
+        fun createTabButton(title: String, url: String): Button {
+            return Button(this).apply {
+                text = title
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.parseColor("#333333"))
+                layoutParams = LinearLayout.LayoutParams(0, 110, 1f).apply {
+                    setMargins(4, 0, 4, 0)
+                }
+                setOnClickListener { webView.loadUrl(url) }
+            }
+        }
+
+        topBar.addView(createTabButton("유튜브", "https://youtube.com"))
+        topBar.addView(createTabButton("제타", "https://zeta-ai.io"))
+        topBar.addView(createTabButton("구글", "https://google.com"))
+
+        webView = WebView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+
+        rootLayout.addView(topBar)
+        rootLayout.addView(webView)
+        setContentView(rootLayout)
+
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            userAgentString = "Mozilla/5.0 (Linux; Android 14; SM-S928N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+        }
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val url = request?.url?.toString()?.lowercase() ?: return null
+                if (adHosts.any { url.contains(it) }) {
+                    return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                val script = """
+                    (function() {
+                        if (!document.getElementById('custom-adblock-style')) {
+                            const style = document.createElement('style');
+                            style.id = 'custom-adblock-style';
+                            style.innerHTML = `
+                                [class*="adblock"], [id*="adblock"],
+                                [class*="ad-banner"], [id*="ad-banner"],
+                                .ytp-ad-module, .ad-showing, ytd-ad-slot-renderer,
+                                ytm-promoted-sparkles-web-renderer {
+                                    display: none !important;
+                                    visibility: hidden !important;
+                                }
+                            `;
+                            document.head.appendChild(style);
+                        }
+
+                        setInterval(() => {
+                            const skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern');
+                            if (skipBtn) skipBtn.click();
+
+                            const adShowing = document.querySelector('.ad-showing video');
+                            if (adShowing) {
+                                adShowing.playbackRate = 16.0;
+                                adShowing.muted = true;
+                            }
+
+                            document.querySelectorAll('div, section, dialog').forEach(el => {
+                                const txt = el.innerText || '';
+                                if ((txt.includes('광고 차단') || txt.includes('광고 허용') || txt.includes('AdBlock')) && txt.length < 300) {
+                                    el.remove();
+                                }
+                            });
+                            document.body.style.overflow = 'auto';
+                        }, 500);
+                    })();
+                """.trimIndent()
+                view?.evaluateJavascript(script, null)
+            }
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) webView.goBack() else finish()
+            }
+        })
+
+        webView.loadUrl("https://youtube.com")
+    }
+}
