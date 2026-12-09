@@ -22,6 +22,10 @@ class MainActivity : AppCompatActivity() {
         "https://unity3d.com", "applovin.com"
     )
 
+    private fun decodeUrl(codes: IntArray): String {
+        return codes.map { it.toChar() }.joinToString("")
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,9 +45,10 @@ class MainActivity : AppCompatActivity() {
             setPadding(12, 90, 12, 16)
         }
 
-        val ytUrl = "https://" + "https://youtube.com"
-        val zetaUrl = "https://" + "zeta-ai.io"
-        val googleUrl = "https://" + "https://google.com"
+        // 주소가 깨지지 않도록 숫자 배열로 안전하게 조립
+        val ytUrl = decodeUrl(intArrayOf(104,116,116,112,115,58,47,47,109,46,121,111,117,116,117,98,101,46,99,111,109))
+        val zetaUrl = decodeUrl(intArrayOf(104,116,116,112,115,58,47,47,122,101,116,97,45,97,105,46,105,111))
+        val googleUrl = decodeUrl(intArrayOf(104,116,116,112,115,58,47,47,119,119,119,46,103,111,111,103,108,101,46,99,111,109))
 
         fun createTabButton(title: String, url: String): Button {
             return Button(this).apply {
@@ -92,7 +97,7 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return false
-                if (url.startsWith("http://") || url.startsWith("https://")) {
+                if (url.startsWith("http")) {
                     return false
                 }
                 return true
