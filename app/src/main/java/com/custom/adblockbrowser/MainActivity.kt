@@ -66,4 +66,3 @@ jobs:
         with:
           name: CleanBrowser-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-
