@@ -28,6 +28,7 @@ class MainActivity : AppCompatActivity() {
 
         val rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -37,7 +38,7 @@ class MainActivity : AppCompatActivity() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.parseColor("#1E1E1E"))
-            setPadding(8, 8, 8, 8)
+            setPadding(12, 90, 12, 16)
         }
 
         val ytUrl = "https://" + "https://youtube.com"
@@ -49,8 +50,8 @@ class MainActivity : AppCompatActivity() {
                 text = title
                 setTextColor(Color.WHITE)
                 setBackgroundColor(Color.parseColor("#333333"))
-                layoutParams = LinearLayout.LayoutParams(0, 110, 1f).apply {
-                    setMargins(4, 0, 4, 0)
+                layoutParams = LinearLayout.LayoutParams(0, 120, 1f).apply {
+                    setMargins(6, 0, 6, 0)
                 }
                 setOnClickListener { webView.loadUrl(url) }
             }
