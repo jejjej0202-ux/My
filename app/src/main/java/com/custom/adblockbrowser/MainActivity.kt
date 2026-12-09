@@ -16,11 +16,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
 
     private val adHosts = setOf(
-        "doubleclick.net", "googlesyndication.com", "googleadservices.com",
-        "https://google.com", "https://googlesyndication.com",
+        "doubleclick.net", "googlesyndication.com",
         "https://youtube.com", "adnxs.com", "criteo.com", "taboola.com",
-        "outbrain.com", "https://kakao.com", "https://kakao.com", "https://naver.com",
-        "admob.com", "https://unity3d.com", "applovin.com"
+        "outbrain.com", "https://kakao.com", "admob.com",
+        "https://unity3d.com", "applovin.com"
     )
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -41,6 +40,10 @@ class MainActivity : AppCompatActivity() {
             setPadding(8, 8, 8, 8)
         }
 
+        val ytUrl = "https://" + "https://youtube.com"
+        val zetaUrl = "https://" + "zeta-ai.io"
+        val googleUrl = "https://" + "https://google.com"
+
         fun createTabButton(title: String, url: String): Button {
             return Button(this).apply {
                 text = title
@@ -53,9 +56,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        topBar.addView(createTabButton("유튜브", "https://youtube.com"))
-        topBar.addView(createTabButton("제타", "https://zeta-ai.io"))
-        topBar.addView(createTabButton("구글", "https://google.com"))
+        topBar.addView(createTabButton("유튜브", ytUrl))
+        topBar.addView(createTabButton("제타", zetaUrl))
+        topBar.addView(createTabButton("구글", googleUrl))
 
         webView = WebView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -69,14 +72,31 @@ class MainActivity : AppCompatActivity() {
         rootLayout.addView(webView)
         setContentView(rootLayout)
 
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, true)
+        }
+
+        webView.webChromeClient = WebChromeClient()
+
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             userAgentString = "Mozilla/5.0 (Linux; Android 14; SM-S928N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
         }
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString() ?: return false
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    return false
+                }
+                return true
+            }
+
             override fun shouldInterceptRequest(
                 view: WebView?,
                 request: WebResourceRequest?
@@ -137,6 +157,6 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        webView.loadUrl("https://youtube.com")
+        webView.loadUrl(zetaUrl)
     }
 }
